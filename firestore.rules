@@ -1,0 +1,104 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function validUserShape() {
+      return request.resource.data.keys().hasOnly([
+        'userId',
+        'emergencyContact',
+        'personalMessage',
+        'checkInIntervalHours',
+        'gentleNudgeEnabled',
+        'gentleNudgeSentAt',
+        'lastCheckInAt',
+        'alertSentAt',
+        'createdAt',
+        'fcmToken',
+        'fcmTwoHourSentAt',
+        'fcmThirtyMinSentAt',
+        'onboardingComplete',
+        'pushEnabled',
+        'userEmail',
+        'gracePeriodMinutes',
+        'snoozeUntil',
+        'language',
+        'largeText',
+        'contactEmailVerified',
+        'contactVerificationSentAt',
+        'pinEnabled',
+        'pinHash',
+        'biometricEnabled',
+        'testEmailLastSentAt',
+        'testEmailDayKey',
+        'testEmailDayCount',
+        'verifyCodeDayKey',
+        'verifyCodeDayCount',
+        'contactVerificationCodeHash',
+        'contactVerificationAttempts',
+        'appCheckSeenAt',
+        'subscriptionStatus',
+        'subscriptionPlan',
+        'subscriptionExpiresAt',
+        'subscriptionUpdatedAt',
+      ]) &&
+      request.resource.data.userId == request.auth.uid &&
+      request.resource.data.emergencyContact is map &&
+      request.resource.data.emergencyContact.name is string &&
+      request.resource.data.emergencyContact.email is string &&
+      request.resource.data.checkInIntervalHours is int &&
+      request.resource.data.checkInIntervalHours >= 1 &&
+      request.resource.data.checkInIntervalHours <= 720 &&
+      request.resource.data.gentleNudgeEnabled is bool &&
+      request.resource.data.onboardingComplete is bool &&
+      request.resource.data.pushEnabled is bool &&
+      request.resource.data.personalMessage is string &&
+      request.resource.data.personalMessage.size() <= 1000 &&
+      (!('userEmail' in request.resource.data) || request.resource.data.userEmail is string) &&
+      (!('gracePeriodMinutes' in request.resource.data) ||
+        (request.resource.data.gracePeriodMinutes is int &&
+         request.resource.data.gracePeriodMinutes >= 5 &&
+         request.resource.data.gracePeriodMinutes <= 120)) &&
+      (!('language' in request.resource.data) ||
+        request.resource.data.language in ['ru', 'en']) &&
+      (!('largeText' in request.resource.data) || request.resource.data.largeText is bool) &&
+      (!('contactEmailVerified' in request.resource.data) || request.resource.data.contactEmailVerified is bool) &&
+      (!('pinEnabled' in request.resource.data) || request.resource.data.pinEnabled is bool) &&
+      (!('biometricEnabled' in request.resource.data) || request.resource.data.biometricEnabled is bool) &&
+      (!('pinHash' in request.resource.data) ||
+        (request.resource.data.pinHash is string && request.resource.data.pinHash.size() <= 128)) &&
+      (!('testEmailDayKey' in request.resource.data) || request.resource.data.testEmailDayKey is string) &&
+      (!('testEmailDayCount' in request.resource.data) || request.resource.data.testEmailDayCount is int) &&
+      (!('verifyCodeDayKey' in request.resource.data) || request.resource.data.verifyCodeDayKey is string) &&
+      (!('verifyCodeDayCount' in request.resource.data) || request.resource.data.verifyCodeDayCount is int) &&
+      (!('contactVerificationCodeHash' in request.resource.data) || request.resource.data.contactVerificationCodeHash is string) &&
+      (!('contactVerificationAttempts' in request.resource.data) || request.resource.data.contactVerificationAttempts is int) &&
+      (!('appCheckSeenAt' in request.resource.data) || request.resource.data.appCheckSeenAt is timestamp) &&
+      (!('subscriptionStatus' in request.resource.data) || request.resource.data.subscriptionStatus in ['active', 'inactive']) &&
+      (!('subscriptionPlan' in request.resource.data) || request.resource.data.subscriptionPlan is string) &&
+      (!('subscriptionExpiresAt' in request.resource.data) || request.resource.data.subscriptionExpiresAt is timestamp || request.resource.data.subscriptionExpiresAt == null) &&
+      (!('subscriptionUpdatedAt' in request.resource.data) || request.resource.data.subscriptionUpdatedAt is timestamp || request.resource.data.subscriptionUpdatedAt == null);
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && validUserShape();
+      allow delete: if isOwner(userId);
+    }
+    match /checkins/{id} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+    match /auditLogs/{id} {
+      allow read: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid;
+    }
+  }
+}
